@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+runs/*
+!runs/results.csv
+!runs/data_stats.json
+!runs/classifier.pt
+!runs/analysis/
+!runs/linear/
+!runs/cosine/

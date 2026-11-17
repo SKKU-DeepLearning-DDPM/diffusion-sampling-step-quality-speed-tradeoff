@@ -1,0 +1,31 @@
+[project]
+name = "diffusion-sampling-step-quality-speed-tradeoff"
+version = "0.1.0"
+description = "Quality-speed trade-off of DDIM sampling steps for a DDPM on Fashion-MNIST"
+readme = "README.md"
+authors = [
+    { name = "Injae Ryou", email = "injaeryou@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.4",
+    "pandas>=3.1.0",
+    "pytorch-fid>=0.3.0",
+    "scipy>=1.18.1",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
+
+[project.scripts]
+diffusion-sampling-step-quality-speed-tradeoff = "diffusion_sampling_step_quality_speed_tradeoff:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
