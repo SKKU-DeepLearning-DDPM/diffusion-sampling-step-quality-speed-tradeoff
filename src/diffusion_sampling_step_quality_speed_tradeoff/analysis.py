@@ -379,6 +379,61 @@ def plot_failures(
         plt.close(fig)
 
 
+@torch.no_grad()
+def sample_diagnostics(
+    agg: pd.DataFrame,
+    results: pd.DataFrame,
+    runs: Path,
+    classifier_path: Path,
+    device: torch.device,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Per condition and seed: mean squared pixel distance ([0, 1] scale) to the DDIM
+    S = T samples of the same seed (same x_T), total-variation distance of the
+    predicted class fractions from uniform, mean classifier confidence, and the
+    predicted class fractions. A seed without a DDIM S = T run gets NaN distance."""
+    clf = load_classifier(classifier_path, device)
+    out, notes = [], []
+    for _, row in agg.iterrows():
+        ref = agg[
+            (agg["schedule"] == row["schedule"])
+            & (agg["sampler"] == "ddim")
+            & (agg["spacing"] == "ddim")
+            & (agg["steps"] == T)
+        ]
+        ref_seeds = _seeds(results, ref.iloc[0]) if len(ref) else set()
+        for seed in sorted(_seeds(results, row)):
+            imgs = _load_samples(runs, row, seed)
+            x = to_model_range(torch.from_numpy(imgs))
+            probs = torch.cat(
+                [
+                    clf(x[i : i + 500].to(device)).softmax(1).cpu()
+                    for i in range(0, len(x), 500)
+                ]
+            )
+            n_classes = probs.shape[1]
+            frac = np.bincount(probs.argmax(1).numpy(), minlength=n_classes) / len(x)
+            if seed in ref_seeds:
+                ref_imgs = _load_samples(runs, ref.iloc[0], seed).astype(np.float64)
+                mse = float(((imgs / 255.0 - ref_imgs / 255.0) ** 2).mean())
+            else:
+                mse = float("nan")
+                notes.append(
+                    f"diagnostics {row['schedule']}/{_condition_name(row)} seed {seed}: "
+                    "no DDIM S=T run with this seed, pairwise MSE is NaN"
+                )
+            out.append(
+                {
+                    **{c: row[c] for c in GROUP},
+                    "seed": seed,
+                    "mse_vs_ddim1000": mse,
+                    "class_tv": float(0.5 * np.abs(frac - 1 / n_classes).sum()),
+                    "mean_confidence": float(probs.max(1).values.mean()),
+                    **{f"class_frac_{c}": float(frac[c]) for c in range(n_classes)},
+                }
+            )
+    return pd.DataFrame(out), notes
+
+
 def analyze(
     runs: Path,
     classifier_path: Path,
@@ -416,6 +471,9 @@ def analyze(
     plot_curves(agg, out_dir)
     notes += plot_sample_rows(agg, results, runs, out_dir)
     plot_failures(agg, results, runs, classifier_path, out_dir, device)
+    diag, diag_notes = sample_diagnostics(agg, results, runs, classifier_path, device)
+    diag.to_csv(out_dir / "diagnostics.csv", index=False)
+    notes += diag_notes
 
     with pd.option_context("display.width", 200, "display.max_columns", 30):
         print(agg.to_string(index=False))

@@ -116,6 +116,7 @@ dsq analyze
 | `quality_vs_nfe.png`, `quality_vs_time.png` | quality-speed curves (log axes; time = median over seeds) |
 | `samples_<schedule>.png` | samples per condition from the same x_T |
 | `failures_*.png` | samples with the lowest classifier confidence |
+| `diagnostics.csv` | per condition and seed: pixel MSE to DDIM S=1000 from the same x_T, class TV distance from uniform, mean classifier confidence, predicted class fractions (DDPM adds fresh noise every step, so its MSE is that of unrelated images) |
 | `notes.txt` | conditions left out of the analysis, unequal seed counts and other caveats |
 
 - `analyze --ratio 1.2`: use a threshold other than 1.1x
